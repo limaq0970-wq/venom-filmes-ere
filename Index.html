@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>VENOM STORE - OFICIAL</title>
+    <script src="https://cdn.jsdelivr.net/npm/hls.js@latest"></script>
+    <style>
+        :root { --main-color: #00ff00; --bg-dark: #050505; }
+        body { background: var(--bg-dark); color: white; font-family: sans-serif; margin: 0; display: flex; height: 100vh; overflow: hidden; }
+        #sidebar { width: 260px; background: #000; border-right: 1px solid var(--main-color); overflow-y: auto; }
+        .sidebar-header { padding: 20px; text-align: center; border-bottom: 1px solid #222; }
+        .cat-item { padding: 12px; margin: 5px; background: #111; cursor: pointer; border-radius: 4px; font-size: 13px; border: 1px solid #222; }
+        .cat-item:hover { border-color: var(--main-color); color: var(--main-color); }
+        #main-content { flex-grow: 1; display: flex; flex-direction: column; }
+        #video-container { width: 100%; background: #000; position: relative; padding-top: 56.25%; }
+        video { position: absolute; top: 0; left: 0; width: 100%; height: 100%; }
+        .content-area { padding: 15px; overflow-y: auto; flex-grow: 1; }
+        #channel-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; }
+        .channel-card { background: #111; padding: 10px; text-align: center; border-radius: 5px; cursor: pointer; font-size: 11px; border: 1px solid #222; }
+        .channel-card:hover { border-color: var(--main-color); background: #1a1a1a; }
+    </style>
+</head>
+<body>
+
+<div id="sidebar">
+    <div class="sidebar-header"><h2 style="color:var(--main-color); margin:0;">VENOM TV</h2></div>
+    <div id="categories"><p style="text-align:center; padding:10px;">Carregando...</p></div>
+</div>
+
+<div id="main-content">
+    <div id="video-container"><video id="video" controls autoplay></video></div>
+    <div class="content-area">
+        <h3 id="current-category" style="color:var(--main-color)">Selecione a Categoria</h3>
+        <div id="channel-list"></div>
+    </div>
+</div>
+
+<script>
+    const M3U_URL = 'https://srv3.site/get.php?username=313563347&password=683116447&type=m3u_plus';
+    const PROXY = "https://corsproxy.io/?"; 
+
+    async function loadM3U() {
+        try {
+            const response = await fetch(PROXY + encodeURIComponent(M3U_URL));
+            const data = await response.text();
+            const lines = data.split('\n');
+            let allData = [];
+            let categories = new Set();
+            
+            for (let i = 0; i < lines.length; i++) {
+                if (lines[i].startsWith('#EXTINF')) {
+                    const name = lines[i].split(',')[1] || "Sem nome";
+                    const groupMatch = lines[i].match(/group-title="([^"]+)"/);
+                    const category = groupMatch ? groupMatch[1] : "GERAL";
+                    const url = lines[i + 1]?.trim();
+                    if (url && url.startsWith('http')) {
+                        allData.push({ name, category, url });
+                        categories.add(category);
+                    }
+                }
+            }
+            render(Array.from(categories).sort(), allData);
+        } catch (e) { alert("Erro ao carregar lista"); }
+    }
+
+    function render(cats, allData) {
+        const catContainer = document.getElementById('categories');
+        catContainer.innerHTML = cats.map(c => `<div class="cat-item" onclick="show('${c}')">${c}</div>`).join('');
+        
+        window.show = (catName) => {
+            document.getElementById('current-category').innerText = catName;
+            const list = document.getElementById('channel-list');
+            const filtered = allData.filter(item => item.category === catName);
+            list.innerHTML = filtered.map(item => `<div class="channel-card" onclick="play('${item.url}')">${item.name}</div>`).join('');
+        };
+    }
+
+    function play(url) {
+        const video = document.getElementById('video');
+        if (Hls.isSupported()) {
+            const hls = new Hls();
+            hls.loadSource(url);
+            hls.attachMedia(video);
+            hls.on(Hls.Events.MANIFEST_PARSED, () => video.play());
+        } else {
+            video.src = url;
+            video.play();
+        }
+    }
+    loadM3U();
+</script>
+</body>
+</html>
